@@ -1,10 +1,9 @@
-
 import telebot
 import datetime
 import random
 import json
 import os
-import pytz  # إضافة مكتبة pytz للتعامل مع التوقيتات
+import pytz
 from collections import defaultdict
 from flask import Flask, request
 from threading import Thread
@@ -30,7 +29,7 @@ API_TOKEN = '7510642455:AAGm3VKYK-BJ4FvVdmy6LpxKY8N34lUNtB0'
 bot = telebot.TeleBot(API_TOKEN)
 
 # تحديد توقيت مكة المكرمة
-makkah_tz = pytz.timezone('Asia/Riyadh')  # توقيت المملكة العربية السعودية (مكة المكرمة)
+makkah_tz = pytz.timezone('Asia/Riyadh')
 
 # قاعدة البيانات
 try:
@@ -54,7 +53,6 @@ DIFFICULTY_LEVELS = {
     'إعادة': 1  # يوم واحد
 }
 
-# وظيفة لحفظ البيانات
 def save_data():
     data = {
         'user_questions': dict(user_questions),
@@ -65,10 +63,8 @@ def save_data():
     with open('database.json', 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
-# أوامر البوت
 @bot.message_handler(commands=['start'])
 def send_welcome(message):
-    user_id = str(message.from_user.id)
     welcome_msg = """
 مرحباً! أنا بوت المراجعة الذكية. إليك الأوامر المتاحة:
 /add_card - إضافة بطاقات جديدة
@@ -79,6 +75,344 @@ def send_welcome(message):
 /import - استيراد مجموعة بطاقات
 """
     bot.reply_to(message, welcome_msg)
+
+@bot.message_handler(commands=['add_card'])
+def add_card(message):
+    user_id = str(message.from_user.id)
+    markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
+    markup.add('سؤال واحد', 'دفعة واحدة')
+    bot.send_message(message.chat.id, "كيف تريد إضافة البطاقات؟", reply_markup=markup)
+    bot.register_next_step_handler(message, choose_add_mode, user_id)
+
+def choose_add_mode(message, user_id):
+    mode = message.text
+    if mode == 'سؤال واحد':
+        sections = list(user_questions.get(user_id, {}).keys())
+        markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
+        for section in sections:
+            markup.add(section)
+        markup.add('قسم جديد')
+        bot.send_message(message.chat.id, "اختر القسم أو أنشئ قسمًا جديدًا:", reply_markup=markup)
+        bot.register_next_step_handler(message, receive_section_for_single, user_id)
+    elif mode == 'دفعة واحدة':
+        bot.send_message(message.chat.id, "أرسل البطاقات بهذا الشكل:\nالسؤال: نص السؤال\nالجواب: نص الجواب\n\nمثال:\nالسؤال: ما هي عاصمة فرنسا؟\nالجواب: باريس\n\nيمكنك إرسال عدة بطاقات بفاصل سطرين بين كل بطاقة.")
+        bot.register_next_step_handler(message, process_batch_cards, user_id)
+
+def receive_section_for_single(message, user_id):
+    section = message.text
+    if section == 'قسم جديد':
+        bot.send_message(message.chat.id, "أدخل اسم القسم الجديد:")
+        bot.register_next_step_handler(message, create_new_section, user_id)
+    else:
+        bot.send_message(message.chat.id, f"أدخل السؤال للقسم {section}:")
+        bot.register_next_step_handler(message, receive_question, user_id, section)
+
+def create_new_section(message, user_id):
+    new_section = message.text
+    if user_id not in user_questions:
+        user_questions[user_id] = {}
+    if new_section not in user_questions[user_id]:
+        user_questions[user_id][new_section] = []
+    bot.send_message(message.chat.id, f"تم إنشاء القسم {new_section}. الآن أدخل السؤال:")
+    bot.register_next_step_handler(message, receive_question, user_id, new_section)
+
+def receive_question(message, user_id, section):
+    question = message.text
+    bot.send_message(message.chat.id, "أدخل الجواب:")
+    bot.register_next_step_handler(message, receive_answer, user_id, section, question)
+
+def receive_answer(message, user_id, section, question):
+    answer = message.text
+    user_questions[user_id][section].append({
+        'question': question,
+        'answer': answer,
+        'next_review': datetime.datetime.now(makkah_tz).strftime('%Y-%m-%d'),
+        'difficulty': 'متوسط',
+        'review_count': 0,
+        'correct_count': 0,
+        'last_reviewed': None
+    })
+    save_data()
+    bot.send_message(message.chat.id, f"تمت إضافة البطاقة إلى قسم {section} بنجاح!")
+
+def process_batch_cards(message, user_id):
+    cards_text = message.text
+    sections = list(user_questions.get(user_id, {}).keys())
+
+    if not sections:
+        bot.send_message(message.chat.id, "لا يوجد أقسام بعد. يرجى إنشاء قسم أولاً.")
+        return
+
+    markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
+    for section in sections:
+        markup.add(section)
+    markup.add('قسم جديد')
+    bot.send_message(message.chat.id, "اختر القسم لإضافة البطاقات إليه:", reply_markup=markup)
+    bot.register_next_step_handler(message, process_batch_to_section, user_id, cards_text)
+
+def process_batch_to_section(message, user_id, cards_text):
+    section = message.text
+    if section == 'قسم جديد':
+        bot.send_message(message.chat.id, "أدخل اسم القسم الجديد:")
+        bot.register_next_step_handler(message, create_new_section_for_batch, user_id, cards_text)
+    else:
+        added_count = add_cards_to_section(user_id, section, cards_text)
+        bot.send_message(message.chat.id, f"تمت إضافة {added_count} بطاقة إلى قسم {section} بنجاح!")
+
+def create_new_section_for_batch(message, user_id, cards_text):
+    new_section = message.text
+    if user_id not in user_questions:
+        user_questions[user_id] = {}
+    user_questions[user_id][new_section] = []
+    added_count = add_cards_to_section(user_id, new_section, cards_text)
+    bot.send_message(message.chat.id, f"تم إنشاء قسم {new_section} وإضافة {added_count} بطاقة بنجاح!")
+
+def add_cards_to_section(user_id, section, cards_text):
+    card_entries = cards_text.split('\n\n')
+    added_count = 0
+
+    for entry in card_entries:
+        try:
+            parts = [p.strip() for p in entry.split('\n') if p.strip()]
+            if len(parts) >= 2:
+                question = parts[0].replace('السؤال:', '').replace('سؤال:', '').strip()
+                answer = parts[1].replace('الجواب:', '').replace('جواب:', '').strip()
+
+                if question and answer:
+                    user_questions[user_id][section].append({
+                        'question': question,
+                        'answer': answer,
+                        'next_review': datetime.datetime.now(makkah_tz).strftime('%Y-%m-%d'),
+                        'difficulty': 'متوسط',
+                        'review_count': 0,
+                        'correct_count': 0,
+                        'last_reviewed': None
+                    })
+                    added_count += 1
+        except Exception as e:
+            print(f"Error processing card: {e}")
+            continue
+
+    save_data()
+    return added_count
+
+@bot.message_handler(commands=['review'])
+def start_review(message):
+    user_id = str(message.from_user.id)
+    today = datetime.datetime.now(makkah_tz).strftime('%Y-%m-%d')
+
+    if user_id not in user_questions or not any(user_questions[user_id].values()):
+        bot.send_message(message.chat.id, "لا توجد بطاقات للمراجعة! استخدم /add_card لإضافة بطاقات جديدة.")
+        return
+
+    review_cards = []
+    for section, cards in user_questions[user_id].items():
+        for card in cards:
+            if card['next_review'] <= today:
+                review_cards.append((section, card))
+
+    if not review_cards:
+        bot.send_message(message.chat.id, "لا توجد بطاقات للمراجعة اليوم! 🎉")
+        return
+
+    random.shuffle(review_cards)
+    bot.send_message(message.chat.id, f"لديك {len(review_cards)} بطاقة للمراجعة اليوم. لنبدأ!")
+    show_next_card(message, user_id, review_cards)
+
+def show_next_card(message, user_id, review_cards, index=0):
+    if index >= len(review_cards):
+        bot.send_message(message.chat.id, "أحسنت! لقد أنهيت جميع المراجعات لليوم. 🎉")
+        save_data()
+        return
+
+    section, card = review_cards[index]
+
+    if user_id not in user_stats:
+        user_stats[user_id] = {'total_reviews': 0, 'correct_answers': 0}
+
+    msg = bot.send_message(message.chat.id, f"السؤال ({index+1}/{len(review_cards)}):\n{card['question']}\n\nأرسل 'إظهار' لرؤية الجواب.")
+    bot.register_next_step_handler(msg, show_answer, user_id, review_cards, index, section, card)
+def show_answer(message, user_id, review_cards, index, section, card):
+    # 1. أولاً نرسل الجواب مباشرة بدون شرط
+    bot.send_message(message.chat.id, f"الجواب:\n{card['answer']}")
+
+    # 2. نعدل خيارات التقييم لتكون حسب الصعوبة فقط
+    markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
+    markup.add('سهل', 'متوسط', 'صعب', 'إعادة')
+
+    # 3. نغير نص السؤال ليكون عن الصعوبة بدلاً من الإجابة
+    msg = bot.send_message(message.chat.id, "كيف كانت صعوبة السؤال؟", reply_markup=markup)
+
+    # 4. نبقى نفس نظام الانتقال للخطوة التالية
+    bot.register_next_step_handler(msg, process_response, user_id, review_cards, index, section, card)
+
+def process_response(message, user_id, review_cards, index, section, card):
+    response = message.text
+    now = datetime.datetime.now(makkah_tz)
+
+    user_stats[user_id]['total_reviews'] = user_stats[user_id].get('total_reviews', 0) + 1
+
+    if response in ['صحيح', 'سهل']:
+        user_stats[user_id]['correct_answers'] = user_stats[user_id].get('correct_answers', 0) + 1
+
+    if response == 'سهل':
+        card['difficulty'] = 'سهل'
+        days = DIFFICULTY_LEVELS['سهل']
+    elif response == 'صحيح':
+        card['difficulty'] = 'متوسط'
+        days = DIFFICULTY_LEVELS['متوسط']
+    elif response == 'صعب':
+        card['difficulty'] = 'صعب'
+        days = DIFFICULTY_LEVELS['صعب']
+    else:
+        card['difficulty'] = 'إعادة'
+        days = DIFFICULTY_LEVELS['إعادة']
+
+    next_review = now + datetime.timedelta(days=days)
+    card['next_review'] = next_review.strftime('%Y-%m-%d')
+    card['review_count'] = card.get('review_count', 0) + 1
+    card['last_reviewed'] = now.strftime('%Y-%m-%d %H:%M:%S')
+
+    if response in ['صحيح', 'سهل']:
+        card['correct_count'] = card.get('correct_count', 0) + 1
+
+    show_next_card(message, user_id, review_cards, index+1)
+
+@bot.message_handler(commands=['stats'])
+def show_stats(message):
+    user_id = str(message.from_user.id)
+    if user_id not in user_stats or user_stats[user_id].get('total_reviews', 0) == 0:
+        bot.send_message(message.chat.id, "لا توجد إحصائيات بعد. ابدأ المراجعة باستخدام /review")
+        return
+
+    stats = user_stats[user_id]
+    total = stats['total_reviews']
+    correct = stats['correct_answers']
+    accuracy = (correct / total) * 100 if total > 0 else 0
+
+    difficulty_counts = {'سهل': 0, 'متوسط': 0, 'صعب': 0, 'إعادة': 0}
+    if user_id in user_questions:
+        for section in user_questions[user_id].values():
+            for card in section:
+                difficulty_counts[card['difficulty']] += 1
+
+    stats_msg = f"""
+📊 إحصائياتك:
+- عدد المراجعات: {total}
+- الإجابات الصحيحة: {correct}
+- الدقة: {accuracy:.1f}%
+
+📚 توزيع البطاقات:
+- سهلة: {difficulty_counts['سهل']}
+- متوسطة: {difficulty_counts['متوسط']}
+- صعبة: {difficulty_counts['صعب']}
+- تحتاج إعادة: {difficulty_counts['إعادة']}
+"""
+    bot.send_message(message.chat.id, stats_msg)
+
+@bot.message_handler(commands=['alarm'])@bot.message_handler(commands=['alarm'])
+def set_alarm(message):
+    user_id = str(message.from_user.id)
+    now_makkah = datetime.datetime.now(makkah_tz)
+    current_time = now_makkah.strftime("%H:%M")
+    bot.send_message(message.chat.id, 
+                   f"⏰ أدخل وقت المنبه بالتنسيق 24 ساعة (مثال: 18:30)\n"
+                   f"التوقيت الحالي في مكة المكرمة: {current_time}\n\n"
+                   f"سيتم إرسال تذكير يومي في هذا الوقت إذا كان لديك بطاقات تحتاج مراجعة.")
+    bot.register_next_step_handler(message, save_alarm, user_id)
+
+def save_alarm(message, user_id):
+    try:
+        time_str = message.text.strip()
+        # التحقق من صيغة الوقت
+        datetime.datetime.strptime(time_str, '%H:%M')
+        user_alarms[user_id] = time_str
+        save_data()
+
+        # إرسال تأكيد مع مثال على وقت التذكير
+        example_time = datetime.datetime.now(makkah_tz).replace(hour=int(time_str.split(':')[0]),
+                                                             minute=int(time_str.split(':')[1]))
+        formatted_time = example_time.strftime("%I:%M %p")  # تنسيق 12 ساعة مع AM/PM
+
+        bot.send_message(message.chat.id,
+                       f"✅ تم ضبط المنبه على الساعة {time_str} بتوقيت مكة المكرمة\n"
+                       f"({formatted_time})\n\n"
+                       "سيصلك تذكير يومي عندما يكون لديك بطاقات تحتاج مراجعة.")
+
+        # زر لإيقاف المنبه
+        markup = telebot.types.InlineKeyboardMarkup()
+        markup.add(telebot.types.InlineKeyboardButton("إيقاف المنبه", callback_data="stop_alarm"))
+        bot.send_message(message.chat.id, "يمكنك إيقاف المنبه في أي وقت:", reply_markup=markup)
+
+        # إرسال رسالة تجريبية للتأكد من عمل المنبه
+        bot.send_message(message.chat.id, "⚠️ جاري اختبار المنبه...")
+        check_and_send_alarm(user_id, test_mode=True)
+
+    except ValueError:
+        bot.send_message(message.chat.id, "⛔ صيغة الوقت غير صحيحة. يرجى استخدام الصيغة HH:MM مثل 18:30")
+
+def check_and_send_alarm(user_id, test_mode=False):
+    try:
+        if user_id not in user_alarms:
+            return
+
+        now_makkah = datetime.datetime.now(makkah_tz)
+        current_time = now_makkah.strftime('%H:%M')
+        current_date = now_makkah.strftime('%Y-%m-%d')
+
+        # في وضع الاختبار، نرسل التنبيه فوراً
+        if test_mode:
+            alarm_time = user_alarms[user_id]
+            msg = f"🔔 هذا اختبار للمنبه:\nتم ضبط المنبه على الساعة {alarm_time} بتوقيت مكة المكرمة"
+            bot.send_message(user_id, msg)
+            return
+
+        # التحقق من وقت المنبه
+        if user_alarms[user_id] == current_time:
+            has_reviews = False
+
+            if user_id in user_questions:
+                for section in user_questions[user_id].values():
+                    for card in section:
+                        if card['next_review'] <= current_date:
+                            has_reviews = True
+                            break
+                    if has_reviews:
+                        break
+
+            if has_reviews:
+                review_msg = (f"⏰ وقت المراجعة اليومية!\n"
+                             f"لديك بطاقات تحتاج مراجعة.\n"
+                             f"التاريخ: {current_date}\n"
+                             f"الوقت: {current_time}\n\n"
+                             f"استخدم /review لبدء المراجعة.")
+                bot.send_message(user_id, review_msg)
+            else:
+                no_review_msg = (f"⏰ وقت المراجعة اليومية!\n"
+                               f"لا توجد بطاقات تحتاج مراجعة اليوم. 🎉\n"
+                               f"التاريخ: {current_date}\n"
+                               f"الوقت: {current_time}")
+                bot.send_message(user_id, no_review_msg)
+
+    except Exception as e:
+        print(f"Error in alarm for user {user_id}: {e}")
+
+# تعديل وظيفة الجدولة لاستخدام الدالة المحسنة
+def schedule_alarms():
+    while True:
+        now = datetime.datetime.now(makkah_tz)
+        current_minute = now.minute
+        current_hour = now.hour
+
+        # تحديث كل دقيقة ولكن مع التأكد من التوقيت الدقيق
+        if now.second < 5:  # تنفيذ في أول 5 ثواني من كل دقيقة
+            for user_id in user_alarms.keys():
+                try:
+                    check_and_send_alarm(user_id)
+                except Exception as e:
+                    print(f"Error processing alarm for user {user_id}: {e}")
+
+        time.sleep(5)  # انتظار 5 ثواني قبل التكرار
 
 @bot.message_handler(commands=['share'])
 def share_deck(message):
@@ -100,7 +434,6 @@ def process_deck_sharing(message, user_id):
         bot.send_message(message.chat.id, "القسم المحدد غير موجود.")
         return
 
-    # إنشاء نسخة من البطاقات الأصلية (بدون بيانات المراجعة)
     original_cards = []
     for card in user_questions[user_id][section]:
         original_cards.append({
@@ -108,8 +441,7 @@ def process_deck_sharing(message, user_id):
             'answer': card['answer']
         })
 
-    # إنشاء رمز فريد للمجموعة
-    deck_id = str(abs(hash(f"{user_id}_{section}_{datetime.datetime.now()}")))[:8]
+    deck_id = str(abs(hash(f"{user_id}_{section}_{datetime.datetime.now()}" )))[:8]
     shared_decks[deck_id] = {
         'name': section,
         'cards': original_cards,
@@ -121,35 +453,46 @@ def process_deck_sharing(message, user_id):
     share_link = f"https://t.me/{bot.get_me().username}?start=import_{deck_id}"
     bot.send_message(message.chat.id, f"تم إنشاء رابط المشاركة:\n{share_link}\n\nيمكنك مشاركة هذا الرابط مع الآخرين.")
 
-@bot.message_handler(commands=['alarm'])
-def set_alarm(message):
-    user_id = str(message.from_user.id)
-    now_makkah = datetime.datetime.now(makkah_tz)
-    current_time = now_makkah.strftime("%H:%M")
-    bot.send_message(message.chat.id, f"أدخل وقت المنبه بالتنسيق 24 ساعة (مثال: 18:30)\nالتوقيت الحالي في مكة المكرمة: {current_time}")
-    bot.register_next_step_handler(message, save_alarm, user_id)
+@bot.message_handler(commands=['import'])
+def import_deck(message):
+    bot.send_message(message.chat.id, "أدخل رابط مجموعة البطاقات التي تريد استيرادها:")
+    bot.register_next_step_handler(message, process_import, str(message.from_user.id))
 
-def save_alarm(message, user_id):
-    try:
-        time_str = message.text
-        # التحقق من صيغة الوقت
-        datetime.datetime.strptime(time_str, '%H:%M')
-        user_alarms[user_id] = time_str
-        save_data()
+def process_import(message, user_id):
+    text = message.text
+    if 'import_' not in text:
+        bot.send_message(message.chat.id, "الرابط غير صالح. يرجى استخدام رابط مشاركة صحيح.")
+        return
 
-        # إرسال تأكيد
-        now_makkah = datetime.datetime.now(makkah_tz)
-        current_date = now_makkah.strftime("%Y-%m-%d")
-        bot.send_message(message.chat.id, f"تم ضبط المنبه على الساعة {time_str} بتوقيت مكة المكرمة.\nسيتم تذكيرك يومياً في هذا الوقت.")
+    deck_id = text.split('import_')[-1]
+    if deck_id not in shared_decks:
+        bot.send_message(message.chat.id, "مجموعة البطاقات غير موجودة أو تم حذفها.")
+        return
 
-        # إرسال رسالة توضح كيفية إيقاف المنبه
-        markup = telebot.types.InlineKeyboardMarkup()
-        markup.add(telebot.types.InlineKeyboardButton("إيقاف المنبه", callback_data="stop_alarm"))
-        bot.send_message(message.chat.id, "يمكنك إيقاف المنبه في أي وقت:", reply_markup=markup)
-    except ValueError:
-        bot.send_message(message.chat.id, "صيغة الوقت غير صحيحة. يرجى استخدام الصيغة HH:MM")
+    deck = shared_decks[deck_id]
+    section_name = deck['name']
 
-# جدولة التذكيرات
+    if user_id not in user_questions:
+        user_questions[user_id] = {}
+
+    if section_name in user_questions[user_id]:
+        section_name += f" (مستورد {datetime.datetime.now().strftime('%Y-%m-%d')})"
+
+    user_questions[user_id][section_name] = []
+    for card in deck['cards']:
+        user_questions[user_id][section_name].append({
+            'question': card['question'],
+            'answer': card['answer'],
+            'next_review': datetime.datetime.now(makkah_tz).strftime('%Y-%m-%d'),
+            'difficulty': 'متوسط',
+            'review_count': 0,
+            'correct_count': 0,
+            'last_reviewed': None
+        })
+
+    save_data()
+    bot.send_message(message.chat.id, f"تم استيراد مجموعة البطاقات بنجاح تحت قسم: {section_name}")
+
 def send_alarms():
     now_makkah = datetime.datetime.now(makkah_tz)
     current_time = now_makkah.strftime('%H:%M')
@@ -158,7 +501,6 @@ def send_alarms():
     for user_id, alarm_time in user_alarms.items():
         if alarm_time == current_time:
             try:
-                # التحقق مما إذا كان هناك بطاقات تحتاج مراجعة
                 has_reviews = False
 
                 if user_id in user_questions:
@@ -177,20 +519,17 @@ def send_alarms():
             except Exception as e:
                 print(f"Error sending alarm to {user_id}: {e}")
 
-# تشغيل الجدولة
 def schedule_alarms():
     schedule.every().minute.do(send_alarms)
     while True:
         schedule.run_pending()
         time.sleep(1)
 
-# بدء البوت
 if __name__ == '__main__':
     print("جاري تشغيل البوت...")
     keep_alive()
     print("تم تشغيل خادم Flask!")
 
-    # بدء thread للتذكيرات
     alarm_thread = Thread(target=schedule_alarms)
     alarm_thread.daemon = True
     alarm_thread.start()
