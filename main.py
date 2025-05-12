@@ -15,7 +15,8 @@ app = Flask('')
 
 @app.route('/')
 def home():
-    return "Bot is running!"
+    uptime = "Bot is running! Status: OK"
+    return uptime, 200, {'Content-Type': 'text/plain; charset=utf-8'}
 
 def run():
     app.run(host='0.0.0.0', port=8080)
