@@ -46,12 +46,32 @@ except (FileNotFoundError, json.JSONDecodeError):
     shared_decks = {}
 
 # مستويات الصعوبة وتكرار المراجعة
-DIFFICULTY_LEVELS = {
-    'سهل': 4,  # أيام
-    'متوسط': 2,
-    'صعب': 1,
-    'إعادة': 1  # يوم واحد
-}
+def get_next_review_interval(card, difficulty):
+    review_count = card.get('review_count', 0)
+    
+    # للبطاقات الجديدة (المراجعة الأولى)
+    if review_count == 0:
+        intervals = {
+            'سهل': datetime.timedelta(days=4),
+            'متوسط': datetime.timedelta(days=1),
+            'صعب': datetime.timedelta(minutes=10),
+            'إعادة': datetime.timedelta(minutes=1)
+        }
+        return datetime.datetime.now(makkah_tz) + intervals[difficulty]
+    
+    # للبطاقات التي تمت مراجعتها سابقاً
+    current_interval = (datetime.datetime.now(makkah_tz) - 
+                       datetime.datetime.strptime(card['last_reviewed'], '%Y-%m-%d %H:%M:%S')
+                       .replace(tzinfo=makkah_tz))
+    
+    if difficulty == 'إعادة':
+        return datetime.datetime.now(makkah_tz) + datetime.timedelta(days=1)
+    elif difficulty == 'صعب':
+        return datetime.datetime.now(makkah_tz) + current_interval * 1.2
+    elif difficulty == 'متوسط':
+        return datetime.datetime.now(makkah_tz) + current_interval * 2
+    else:  # سهل
+        return datetime.datetime.now(makkah_tz) + current_interval * 2.5
 
 def save_data():
     data = {
@@ -90,21 +110,9 @@ def process_response(message, user_id, review_cards, index, section, card):
     if response in ['صحيح', 'سهل']:
         user_stats[user_id]['correct_answers'] = user_stats[user_id].get('correct_answers', 0) + 1
 
-    if response == 'سهل':
-        card['difficulty'] = 'سهل'
-        days = DIFFICULTY_LEVELS['سهل']
-    elif response == 'متوسط':
-        card['difficulty'] = 'متوسط'
-        days = DIFFICULTY_LEVELS['متوسط']
-    elif response == 'صعب':
-        card['difficulty'] = 'صعب'
-        days = DIFFICULTY_LEVELS['صعب']
-    else:
-        card['difficulty'] = 'إعادة'
-        days = DIFFICULTY_LEVELS['إعادة']
-
-    next_review = now + datetime.timedelta(days=days)
-    card['next_review'] = next_review.strftime('%Y-%m-%d')
+    card['difficulty'] = response
+    next_review = get_next_review_interval(card, response)
+    card['next_review'] = next_review.strftime('%Y-%m-%d %H:%M:%S')
     card['review_count'] = card.get('review_count', 0) + 1
     card['last_reviewed'] = now.strftime('%Y-%m-%d %H:%M:%S')
 
