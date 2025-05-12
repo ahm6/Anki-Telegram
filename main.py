@@ -428,6 +428,35 @@ def review_all(message):
     msg = bot.send_message(message.chat.id, "اختر القسم الذي تريد مراجعته:", reply_markup=markup)
     bot.register_next_step_handler(msg, start_comprehensive_review, user_id)
 
+def show_next_comprehensive_card(message, review_cards, index=0):
+    if index >= len(review_cards):
+        bot.send_message(message.chat.id, "أحسنت! لقد أنهيت المراجعة الشاملة. 🎉")
+        return
+
+    section, card = review_cards[index]
+    # إرسال السؤال
+    bot.send_message(message.chat.id, f"السؤال ({index+1}/{len(review_cards)}):\n{card['question']}")
+
+    # إضافة زر لإظهار الإجابة
+    markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
+    markup.add('عرض الإجابة')
+    msg = bot.send_message(message.chat.id, "اضغط على 'عرض الإجابة' عندما تكون جاهزاً", reply_markup=markup)
+    bot.register_next_step_handler(msg, show_comprehensive_answer, review_cards, index)
+
+def show_comprehensive_answer(message, review_cards, index):
+    section, card = review_cards[index]
+    # إظهار الإجابة
+    bot.send_message(message.chat.id, f"الإجابة:\n{card['answer']}")
+    
+    # الانتقال إلى البطاقة التالية
+    markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
+    if index < len(review_cards) - 1:
+        markup.add('التالي')
+        msg = bot.send_message(message.chat.id, "اضغط 'التالي' للانتقال إلى البطاقة التالية", reply_markup=markup)
+        bot.register_next_step_handler(msg, lambda m: show_next_comprehensive_card(m, review_cards, index + 1))
+    else:
+        bot.send_message(message.chat.id, "أحسنت! لقد أنهيت المراجعة الشاملة. 🎉")
+
 def start_comprehensive_review(message, user_id):
     section = message.text
     if section not in user_questions[user_id]:
@@ -441,7 +470,7 @@ def start_comprehensive_review(message, user_id):
 
     random.shuffle(review_cards)
     bot.send_message(message.chat.id, f"سنراجع {len(review_cards)} بطاقة من قسم {section}. لنبدأ!")
-    show_next_card(message, user_id, review_cards)
+    show_next_comprehensive_card(message, review_cards)
 
 @bot.message_handler(commands=['share'])
 def share_deck(message):
