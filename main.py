@@ -310,7 +310,7 @@ def show_stats(message):
 """
     bot.send_message(message.chat.id, stats_msg)
 
-@bot.message_handler(commands=['alarm'])@bot.message_handler(commands=['alarm'])
+@bot.message_handler(commands=['alarm'])
 def set_alarm(message):
     user_id = str(message.from_user.id)
     now_makkah = datetime.datetime.now(makkah_tz)
@@ -398,22 +398,6 @@ def check_and_send_alarm(user_id, test_mode=False):
         print(f"Error in alarm for user {user_id}: {e}")
 
 # تعديل وظيفة الجدولة لاستخدام الدالة المحسنة
-def schedule_alarms():
-    while True:
-        now = datetime.datetime.now(makkah_tz)
-        current_minute = now.minute
-        current_hour = now.hour
-
-        # تحديث كل دقيقة ولكن مع التأكد من التوقيت الدقيق
-        if now.second < 5:  # تنفيذ في أول 5 ثواني من كل دقيقة
-            for user_id in user_alarms.keys():
-                try:
-                    check_and_send_alarm(user_id)
-                except Exception as e:
-                    print(f"Error processing alarm for user {user_id}: {e}")
-
-        time.sleep(5)  # انتظار 5 ثواني قبل التكرار
-
 @bot.message_handler(commands=['share'])
 def share_deck(message):
     user_id = str(message.from_user.id)
