@@ -1,0 +1,159 @@
+{
+  "questions": {
+    "فقه": [
+      {
+        "question": "عرف الشفعة؟",
+        "answer": "هي حق",
+        "next_review": "2025-05-14",
+        "difficulty": "متوسط",
+        "review_count": 1,
+        "correct_count": 1
+      },
+      {
+        "question": "حكم الفطر في رمضان؟",
+        "answer": "لا يجوز",
+        "next_review": "2025-05-16",
+        "difficulty": "سهل",
+        "review_count": 1,
+        "correct_count": 1
+      },
+      {
+        "question": "هلا",
+        "answer": "هلا",
+        "next_review": "2025-05-16",
+        "difficulty": "سهل",
+        "review_count": 2,
+        "correct_count": 2
+      },
+      {
+        "question": "أيهما أعم الحمد أم الشكر؟",
+        "answer": "الحمد",
+        "next_review": "2025-05-16",
+        "difficulty": "سهل",
+        "review_count": 2,
+        "correct_count": 2
+      },
+      {
+        "question": "أم الكتاب هي؟",
+        "answer": "الفاتحة",
+        "next_review": "2025-05-16",
+        "difficulty": "سهل",
+        "review_count": 2,
+        "correct_count": 2
+      }
+    ],
+    "فقه (مستورد 2025-05-12)": [
+      {
+        "question": "عرف الشفعة؟",
+        "answer": "هي حق",
+        "next_review": "2025-05-14",
+        "difficulty": "متوسط",
+        "review_count": 1,
+        "correct_count": 1
+      },
+      {
+        "question": "حكم الفطر في رمضان؟",
+        "answer": "لا يجوز",
+        "next_review": "2025-05-16",
+        "difficulty": "سهل",
+        "review_count": 1,
+        "correct_count": 1
+      },
+      {
+        "question": "هلا",
+        "answer": "هلا",
+        "next_review": "2025-05-16",
+        "difficulty": "سهل",
+        "review_count": 2,
+        "correct_count": 2
+      },
+      {
+        "question": "أيهما أعم الحمد أم الشكر؟",
+        "answer": "الحمد",
+        "next_review": "2025-05-16",
+        "difficulty": "سهل",
+        "review_count": 2,
+        "correct_count": 2
+      },
+      {
+        "question": "أم الكتاب هي؟",
+        "answer": "الفاتحة",
+        "next_review": "2025-05-16",
+        "difficulty": "سهل",
+        "review_count": 2,
+        "correct_count": 2
+      }
+    ]
+  },
+  "stats": {
+    "6187420874": {
+      "total_reviews": 2,
+      "correct_answers": 2
+    },
+    "5741080363": {
+      "total_reviews": 6,
+      "correct_answers": 6
+    }
+  },
+  "settings": {
+    "6187420874": {
+      "review_time": "8:34",
+      "active_decks": [
+        "فقه"
+      ]
+    },
+    "5741080363": {
+      "review_time": "18:00",
+      "active_decks": []
+    }
+  },
+  "shared": {
+    "44122918": {
+      "name": "فقه",
+      "cards": [
+        {
+          "question": "عرف الشفعة؟",
+          "answer": "هي حق",
+          "next_review": "2025-05-14",
+          "difficulty": "متوسط",
+          "review_count": 1,
+          "correct_count": 1
+        },
+        {
+          "question": "حكم الفطر في رمضان؟",
+          "answer": "لا يجوز",
+          "next_review": "2025-05-16",
+          "difficulty": "سهل",
+          "review_count": 1,
+          "correct_count": 1
+        },
+        {
+          "question": "هلا",
+          "answer": "هلا",
+          "next_review": "2025-05-16",
+          "difficulty": "سهل",
+          "review_count": 2,
+          "correct_count": 2
+        },
+        {
+          "question": "أيهما أعم الحمد أم الشكر؟",
+          "answer": "الحمد",
+          "next_review": "2025-05-16",
+          "difficulty": "سهل",
+          "review_count": 2,
+          "correct_count": 2
+        },
+        {
+          "question": "أم الكتاب هي؟",
+          "answer": "الفاتحة",
+          "next_review": "2025-05-16",
+          "difficulty": "سهل",
+          "review_count": 2,
+          "correct_count": 2
+        }
+      ],
+      "owner": 6187420874,
+      "date": "2025-05-12"
+    }
+  }
+}

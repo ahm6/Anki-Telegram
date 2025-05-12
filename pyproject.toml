@@ -7,4 +7,5 @@ requires-python = ">=3.11"
 dependencies = [
     "flask>=3.1.0",
     "pytelegrambotapi>=4.27.0",
+    "schedule>=1.2.2",
 ]
