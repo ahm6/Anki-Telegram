@@ -115,6 +115,30 @@ def send_shared_questions(message):
     for q in questions_db[section]:
         bot.send_message(message.chat.id, f"سؤال: {q['question']}\nجواب: {q['answer']}")
 
+from flask import Flask
+from threading import Thread
+import os
+
+app = Flask('')
+
+@app.route('/')
+def home():
+    return "Bot is running!"
+
+def run():
+    app.run(host='0.0.0.0', port=8080)
+
+def keep_alive():
+    t = Thread(target=run)
+    t.start()
+
 # بدء البوت
 if __name__ == '__main__':
-    bot.polling(none_stop=True)
+    print("جاري تشغيل البوت...")
+    keep_alive()
+    print("تم تشغيل خادم Flask!")
+    try:
+        bot.infinity_polling(timeout=10, long_polling_timeout=5)
+        print("تم تشغيل البوت بنجاح! يمكنك الآن استخدام الأوامر.")
+    except Exception as e:
+        print(f"حدث خطأ: {e}")
