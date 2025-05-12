@@ -4,7 +4,7 @@ import random
 from collections import defaultdict
 
 # استبدل هذا بالتوكن الخاص بك
-API_TOKEN = 'YOUR_BOT_TOKEN'
+API_TOKEN = '7510642455:AAGm3VKYK-BJ4FvVdmy6LpxKY8N34lUNtB0'
 bot = telebot.TeleBot(API_TOKEN)
 
 # قاعدة بيانات في الذاكرة لتخزين الأسئلة والأجوبة
