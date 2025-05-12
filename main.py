@@ -144,6 +144,7 @@ def send_welcome(message):
 مرحباً! أنا بوت المراجعة الذكية. إليك الأوامر المتاحة:
 /add_card - إضافة بطاقات جديدة
 /review - بدء المراجعة اليومية
+/review_all - مراجعة شاملة لجميع البطاقات في قسم معين
 /stats - عرض إحصائياتك
 /alarm - ضبط منبه للتذكير
 /share - مشاركة مجموعة بطاقات
@@ -412,6 +413,35 @@ def check_and_send_alarm(user_id, test_mode=False):
 
     except Exception as e:
         print(f"Error in alarm for user {user_id}: {e}")
+
+@bot.message_handler(commands=['review_all'])
+def review_all(message):
+    user_id = str(message.from_user.id)
+    if user_id not in user_questions or not any(user_questions[user_id].values()):
+        bot.send_message(message.chat.id, "لا توجد بطاقات للمراجعة! استخدم /add_card لإضافة بطاقات جديدة.")
+        return
+
+    sections = list(user_questions[user_id].keys())
+    markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
+    for section in sections:
+        markup.add(section)
+    msg = bot.send_message(message.chat.id, "اختر القسم الذي تريد مراجعته:", reply_markup=markup)
+    bot.register_next_step_handler(msg, start_comprehensive_review, user_id)
+
+def start_comprehensive_review(message, user_id):
+    section = message.text
+    if section not in user_questions[user_id]:
+        bot.send_message(message.chat.id, "القسم غير موجود!")
+        return
+
+    review_cards = [(section, card) for card in user_questions[user_id][section]]
+    if not review_cards:
+        bot.send_message(message.chat.id, "لا توجد بطاقات في هذا القسم!")
+        return
+
+    random.shuffle(review_cards)
+    bot.send_message(message.chat.id, f"سنراجع {len(review_cards)} بطاقة من قسم {section}. لنبدأ!")
+    show_next_card(message, user_id, review_cards)
 
 @bot.message_handler(commands=['share'])
 def share_deck(message):
