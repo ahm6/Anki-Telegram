@@ -68,11 +68,11 @@
         {
           "question": "اللاال",
           "answer": "الل",
-          "next_review": "2025-05-12",
+          "next_review": "2025-05-14",
           "difficulty": "متوسط",
-          "review_count": 0,
+          "review_count": 1,
           "correct_count": 0,
-          "last_reviewed": null
+          "last_reviewed": "2025-05-12 11:15:47"
         }
       ]
     },
@@ -154,7 +154,7 @@
   },
   "user_stats": {
     "6187420874": {
-      "total_reviews": 7,
+      "total_reviews": 8,
       "correct_answers": 5
     },
     "5741080363": {
