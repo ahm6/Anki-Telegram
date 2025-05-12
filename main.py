@@ -229,14 +229,14 @@ def show_next_card(message, user_id, review_cards, index=0):
     if user_id not in user_stats:
         user_stats[user_id] = {'total_reviews': 0, 'correct_answers': 0}
 
-    # إرسال السؤال ثم الجواب مباشرة
+    # إرسال السؤال وانتظار رد المستخدم
     bot.send_message(message.chat.id, f"السؤال ({index+1}/{len(review_cards)}):\n{card['question']}")
-
-    # إرسال الجواب بعد ثانية واحدة
-    time.sleep(1)
-    bot.send_message(message.chat.id, f"الجواب:\n{card['answer']}")
-
-    # عرض خيارات التقييم مباشرة
+    
+    # إضافة زر لإظهار الإجابة
+    markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
+    markup.add('عرض الإجابة')
+    msg = bot.send_message(message.chat.id, "اضغط على 'عرض الإجابة' عندما تكون جاهزاً", reply_markup=markup)
+    bot.register_next_step_handler(msg, show_answer_then_difficulty, user_id, review_cards, index, section, card)
     markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
     markup.add('سهل', 'متوسط', 'صعب', 'إعادة')
     msg = bot.send_message(message.chat.id, "كيف كانت صعوبة السؤال؟", reply_markup=markup)
@@ -528,3 +528,12 @@ if __name__ == '__main__':
         bot.infinity_polling(timeout=10, long_polling_timeout=5)
     except Exception as e:
         print(f"حدث خطأ: {e}")
+def show_answer_then_difficulty(message, user_id, review_cards, index, section, card):
+    # إظهار الإجابة
+    bot.send_message(message.chat.id, f"الإجابة:\n{card['answer']}")
+    
+    # عرض خيارات التقييم
+    markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
+    markup.add('سهل', 'متوسط', 'صعب', 'إعادة')
+    msg = bot.send_message(message.chat.id, "كيف كانت صعوبة السؤال؟", reply_markup=markup)
+    bot.register_next_step_handler(msg, process_response, user_id, review_cards, index, section, card)
