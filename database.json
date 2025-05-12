@@ -55,6 +55,24 @@
           "review_count": 1,
           "correct_count": 0,
           "last_reviewed": "2025-05-12 10:51:48"
+        },
+        {
+          "question": "ال",
+          "answer": "ال",
+          "next_review": "2025-05-16",
+          "difficulty": "سهل",
+          "review_count": 1,
+          "correct_count": 1,
+          "last_reviewed": "2025-05-12 11:08:49"
+        },
+        {
+          "question": "اللاال",
+          "answer": "الل",
+          "next_review": "2025-05-12",
+          "difficulty": "متوسط",
+          "review_count": 0,
+          "correct_count": 0,
+          "last_reviewed": null
         }
       ]
     },
@@ -136,8 +154,8 @@
   },
   "user_stats": {
     "6187420874": {
-      "total_reviews": 6,
-      "correct_answers": 4
+      "total_reviews": 7,
+      "correct_answers": 5
     },
     "5741080363": {
       "total_reviews": 5,

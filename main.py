@@ -245,8 +245,16 @@ def show_next_card(message, user_id, review_cards, index=0):
 # يمكن حذف دالة show_answer بالكامل لأننا لم نعد بحاجة إليها
 def process_response(message, user_id, review_cards, index, section, card):
     response = message.text
+    valid_responses = ['سهل', 'متوسط', 'صعب', 'إعادة']
+    
+    if response not in valid_responses:
+        markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
+        markup.add('سهل', 'متوسط', 'صعب', 'إعادة')
+        msg = bot.send_message(message.chat.id, "كيف كانت صعوبة السؤال؟", reply_markup=markup)
+        bot.register_next_step_handler(msg, process_response, user_id, review_cards, index, section, card)
+        return
+        
     now = datetime.datetime.now(makkah_tz)
-
     user_stats[user_id]['total_reviews'] = user_stats[user_id].get('total_reviews', 0) + 1
 
     if response in ['صحيح', 'سهل']:
