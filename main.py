@@ -1,9 +1,20 @@
+
 import telebot
 import sqlite3
 from datetime import datetime, timedelta
+from flask import Flask
+from threading import Thread
 
-TOKEN = '7510642455:AAGm3VKYK-BJ4FvVdmy6LpxKY8N34lUNtB0'  # ضع هنا توكن البوت الخاص بك
+app = Flask(__name__)
+TOKEN = '7510642455:AAGm3VKYK-BJ4FvVdmy6LpxKY8N34lUNtB0'
 bot = telebot.TeleBot(TOKEN)
+
+@app.route('/')
+def home():
+    return "Bot is alive!"
+
+def run_flask():
+    app.run(host='0.0.0.0', port=5000)
 
 # إنشاء قاعدة بيانات SQLite
 conn = sqlite3.connect('anki_bot.db', check_same_thread=False)
@@ -28,7 +39,7 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS reviews (
                     next_review TIMESTAMP,
                     FOREIGN KEY(card_id) REFERENCES cards(id))''')
 
-# وظائف البوت
+# [باقي كود البوت يبقى كما هو...]
 @bot.message_handler(commands=['start'])
 def start(message):
     bot.send_message(message.chat.id, "مرحبًا! أنا بوت لمساعدتك في المراجعة باستخدام الكروت. يمكنك استخدام الأوامر التالية:\n"
@@ -37,7 +48,6 @@ def start(message):
                                       "/add_tag - إضافة رمز لكارت\n"
                                       "/share_cards - مشاركة الكروت مع الآخرين")
 
-# إضافة كارت جديد (أمام وخلف)
 @bot.message_handler(commands=['add_card'])
 def add_card(message):
     bot.send_message(message.chat.id, "من فضلك أرسل السؤال:")
@@ -50,13 +60,11 @@ def save_question(message):
 
 def save_answer(message, question):
     answer = message.text
-    # إضافة الكارت في قاعدة البيانات
     cursor.execute("INSERT INTO cards (question, answer, created_at) VALUES (?, ?, ?)", 
                    (question, answer, datetime.now()))
     conn.commit()
     bot.send_message(message.chat.id, "تم إضافة الكارت بنجاح!")
 
-# بدء المراجعة
 @bot.message_handler(commands=['start_review'])
 def start_review(message):
     cursor.execute("SELECT * FROM cards ORDER BY RANDOM() LIMIT 1")
@@ -70,7 +78,6 @@ def start_review(message):
 def check_answer(message, correct_answer, card_id):
     user_answer = message.text
     if user_answer == correct_answer:
-        # إذا كانت الإجابة صحيحة، اضبط مراجعة لاحقة
         next_review = datetime.now() + timedelta(days=1)
         cursor.execute("INSERT INTO reviews (card_id, next_review) VALUES (?, ?)", 
                        (card_id, next_review))
@@ -78,14 +85,12 @@ def check_answer(message, correct_answer, card_id):
         bot.send_message(message.chat.id, f"إجابة صحيحة! سيتم عرض الكارت مرة أخرى في يوم {next_review.strftime('%Y-%m-%d')}.")
     else:
         bot.send_message(message.chat.id, f"إجابة خاطئة. الإجابة الصحيحة هي: {correct_answer}")
-        # عرض الكارت مرة أخرى قريبًا
         next_review = datetime.now() + timedelta(minutes=5)
         cursor.execute("INSERT INTO reviews (card_id, next_review) VALUES (?, ?)", 
                        (card_id, next_review))
         conn.commit()
         bot.send_message(message.chat.id, f"ستتم إعادة المراجعة في غضون 5 دقائق.")
 
-# إضافة رمز (Tag) لكارت
 @bot.message_handler(commands=['add_tag'])
 def add_tag(message):
     bot.send_message(message.chat.id, "من فضلك أرسل السؤال الخاص بالكارت الذي تريد إضافة رمز له:")
@@ -108,7 +113,6 @@ def link_tag(message, card_question):
     else:
         bot.send_message(message.chat.id, "لم أتمكن من العثور على هذا الكارت.")
 
-# مشاركة الكروت مع الآخرين
 @bot.message_handler(commands=['share_cards'])
 def share_cards(message):
     cursor.execute("SELECT question FROM cards")
@@ -119,5 +123,13 @@ def share_cards(message):
     else:
         bot.send_message(message.chat.id, "لا توجد كروت للمشاركة حاليًا.")
 
-# تشغيل البوت
-bot.polling(none_stop=True)
+# تشغيل الخادم وبوت التليجرام
+if __name__ == '__main__':
+    print("جاري تشغيل البوت...")
+    Thread(target=run_flask).start()
+    print("تم تشغيل خادم Flask!")
+    try:
+        print("تم تشغيل البوت بنجاح! يمكنك الآن استخدام الأوامر.")
+        bot.polling(none_stop=True)
+    except Exception as e:
+        print(f"حدث خطأ: {e}")
