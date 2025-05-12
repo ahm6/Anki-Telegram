@@ -16,8 +16,7 @@ app = Flask('')
 
 @app.route('/')
 def home():
-    uptime = "Bot is running! Status: OK"
-    return uptime, 200, {'Content-Type': 'text/plain; charset=utf-8'}
+    return "I'm alive"
 
 
 def run():
@@ -746,6 +745,6 @@ if __name__ == '__main__':
 
     try:
         print("تم تشغيل البوت! يمكنك الآن استخدام الأوامر.")
-        bot.infinity_polling(timeout=10, long_polling_timeout=5)
+        bot.polling(none_stop=True)
     except Exception as e:
         print(f"حدث خطأ: {e}")
