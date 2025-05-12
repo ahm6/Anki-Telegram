@@ -120,7 +120,7 @@ def process_response(message, user_id, review_cards, index, section, card):
 
 def show_next_card(message, user_id, review_cards, index=0):
     if index >= len(review_cards):
-        bot.send_message(message.chat.id, "أحسنت! لقد أنهيت جميع المراجعات لليوم. 🎉")
+        bot.send_message(message.chat.id, "أحسنت! لقد أنهيت جميع المراجعات الان. 🎉")
         save_data()
         return
 
