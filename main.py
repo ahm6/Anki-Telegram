@@ -373,7 +373,7 @@ def process_deck_sharing(message):
         return
 
     # إنشاء رمز فريد للمجموعة
-    deck_id = str(abs(hash(section))[:8]
+    deck_id = str(abs(hash(section)))[:8]
     shared_decks[deck_id] = {
         'name': section,
         'cards': questions_db[section],
