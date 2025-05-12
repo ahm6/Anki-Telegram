@@ -1,22 +1,41 @@
+
 import telebot
 import datetime
 from collections import defaultdict
+from flask import Flask
+from threading import Thread
+import os
 
-# استبدل هذا بالتوكن الخاص بك
+# إعداد Flask للـ keep-alive
+app = Flask('')
+
+@app.route('/')
+def home():
+    return "Bot is running!"
+
+def run():
+    app.run(host='0.0.0.0', port=8080)
+
+def keep_alive():
+    t = Thread(target=run)
+    t.start()
+
+# إعداد البوت
 API_TOKEN = '7510642455:AAGm3VKYK-BJ4FvVdmy6LpxKY8N34lUNtB0'
 bot = telebot.TeleBot(API_TOKEN)
 
 # قاعدة بيانات في الذاكرة لتخزين الأسئلة والأجوبة
 questions_db = defaultdict(list)
-
-# القيم المبدئية للتصنيفات
 difficulty_levels = ['إعادة', 'صعب', 'متوسط', 'سهل']
+
+@bot.message_handler(commands=['start'])
+def send_welcome(message):
+    bot.reply_to(message, "مرحباً! أنا بوت المراجعة. استخدم /add_card لإضافة بطاقة جديدة أو /start_review لبدء المراجعة.")
 
 @bot.message_handler(commands=['add_card'])
 def add_card(message):
     markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
     markup.add('إعادة', 'صعب', 'متوسط', 'سهل')
-
     bot.send_message(message.chat.id, "أرسل السؤال أولاً.", reply_markup=markup)
     bot.register_next_step_handler(message, receive_question, difficulty_levels)
 
@@ -29,58 +48,44 @@ def receive_answer(message, question, difficulty_levels):
     answer = message.text
     markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
     markup.add('تفسير', 'فقه', 'حديث')
-
     bot.send_message(message.chat.id, "أرسل القسم الذي تريد إضافة السؤال إليه.", reply_markup=markup)
     bot.register_next_step_handler(message, save_question, question, answer, difficulty_levels)
 
 def save_question(message, question, answer, difficulty_levels):
     section = message.text
-    difficulty = difficulty_levels[0]  # يمكن إضافة منطق لاختيار المستوى هنا
-
-    # إضافة الكارت في القسم
+    difficulty = difficulty_levels[0]
     question_data = {'question': question, 'answer': answer, 'difficulty': difficulty, 'section': section}
     questions_db[section].append(question_data)
-
     bot.send_message(message.chat.id, f"تم إضافة السؤال إلى قسم {section} بنجاح.")
 
-# الدالة لبدء المراجعة
 @bot.message_handler(commands=['start_review'])
 def start_review(message):
-    today = datetime.date.today().strftime("%Y-%m-%d")
-    questions_for_today = []
-
-    # استعراض الأسئلة التي تحتاج للمراجعة اليوم
-    for section, questions in questions_db.items():
-        for q in questions:
-            if today in q.get('difficulty', []):  # تعديل هذا حسب المراجعة
-                questions_for_today.append(q)
-
-    if not questions_for_today:
-        bot.send_message(message.chat.id, "لا توجد أسئلة للمراجعة اليوم.")
+    if not any(questions_db.values()):
+        bot.send_message(message.chat.id, "لا توجد أسئلة للمراجعة. أضف بعض الأسئلة أولاً باستخدام /add_card")
         return
 
-    # إرسال سؤال تلو الآخر
-    for q in questions_for_today:
-        bot.send_message(message.chat.id, f"سؤال: {q['question']}\nأجب عليه الآن.")
-        bot.register_next_step_handler(message, receive_answer_review, q)
+    markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
+    for section in questions_db.keys():
+        markup.add(section)
+    bot.send_message(message.chat.id, "اختر القسم الذي تريد مراجعته:", reply_markup=markup)
+    bot.register_next_step_handler(message, show_section_questions)
 
-def receive_answer_review(message, question_data):
-    # هنا سيقوم البوت بمقارنة الإجابة، ويمكنك تعديل هذه الجزئية لتناسب احتياجاتك
-    if message.text == question_data['answer']:
-        bot.send_message(message.chat.id, "إجابتك صحيحة!")
-    else:
-        bot.send_message(message.chat.id, f"إجابتك خاطئة. الإجابة الصحيحة هي: {question_data['answer']}")
+def show_section_questions(message):
+    section = message.text
+    if section not in questions_db or not questions_db[section]:
+        bot.send_message(message.chat.id, "لا توجد أسئلة في هذا القسم.")
+        return
 
-    # إرسال السؤال التالي أو إنهاء المراجعة
-    if len(questions_for_today) > 1:
-        next_question = questions_for_today.pop(0)
-        bot.send_message(message.chat.id, f"السؤال التالي: {next_question['question']}")
-    else:
-        bot.send_message(message.chat.id, "تمت المراجعة لهذا اليوم.")
+    for q in questions_db[section]:
+        bot.send_message(message.chat.id, f"سؤال: {q['question']}\nجواب: {q['answer']}")
 
 # بدء البوت
 if __name__ == '__main__':
+    print("جاري تشغيل البوت...")
+    keep_alive()
+    print("تم تشغيل خادم Flask!")
     try:
-        bot.polling(none_stop=True)
+        print("تم تشغيل البوت! يمكنك الآن استخدام الأوامر.")
+        bot.infinity_polling(timeout=10, long_polling_timeout=5)
     except Exception as e:
-        print(f"Error: {e}")
+        print(f"حدث خطأ: {e}")
