@@ -63,6 +63,73 @@ def save_data():
     with open('database.json', 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
+def show_answer_then_difficulty(message, user_id, review_cards, index, section, card):
+    # إظهار الإجابة
+    bot.send_message(message.chat.id, f"الإجابة:\n{card['answer']}")
+
+    # عرض خيارات التقييم
+    markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
+    markup.add('سهل', 'متوسط', 'صعب', 'إعادة')
+    msg = bot.send_message(message.chat.id, "كيف كانت صعوبة السؤال؟", reply_markup=markup)
+    bot.register_next_step_handler(msg, process_response, user_id, review_cards, index, section, card)
+
+def process_response(message, user_id, review_cards, index, section, card):
+    response = message.text
+    valid_responses = ['سهل', 'متوسط', 'صعب', 'إعادة']
+
+    if response not in valid_responses:
+        markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
+        markup.add('سهل', 'متوسط', 'صعب', 'إعادة')
+        msg = bot.send_message(message.chat.id, "كيف كانت صعوبة السؤال؟", reply_markup=markup)
+        bot.register_next_step_handler(msg, process_response, user_id, review_cards, index, section, card)
+        return
+
+    now = datetime.datetime.now(makkah_tz)
+    user_stats[user_id]['total_reviews'] = user_stats[user_id].get('total_reviews', 0) + 1
+
+    if response in ['صحيح', 'سهل']:
+        user_stats[user_id]['correct_answers'] = user_stats[user_id].get('correct_answers', 0) + 1
+
+    if response == 'سهل':
+        card['difficulty'] = 'سهل'
+        days = DIFFICULTY_LEVELS['سهل']
+    elif response == 'متوسط':
+        card['difficulty'] = 'متوسط'
+        days = DIFFICULTY_LEVELS['متوسط']
+    elif response == 'صعب':
+        card['difficulty'] = 'صعب'
+        days = DIFFICULTY_LEVELS['صعب']
+    else:
+        card['difficulty'] = 'إعادة'
+        days = DIFFICULTY_LEVELS['إعادة']
+
+    next_review = now + datetime.timedelta(days=days)
+    card['next_review'] = next_review.strftime('%Y-%m-%d')
+    card['review_count'] = card.get('review_count', 0) + 1
+    card['last_reviewed'] = now.strftime('%Y-%m-%d %H:%M:%S')
+
+    show_next_card(message, user_id, review_cards, index+1)
+
+def show_next_card(message, user_id, review_cards, index=0):
+    if index >= len(review_cards):
+        bot.send_message(message.chat.id, "أحسنت! لقد أنهيت جميع المراجعات لليوم. 🎉")
+        save_data()
+        return
+
+    section, card = review_cards[index]
+
+    if user_id not in user_stats:
+        user_stats[user_id] = {'total_reviews': 0, 'correct_answers': 0}
+
+    # إرسال السؤال وانتظار رد المستخدم
+    bot.send_message(message.chat.id, f"السؤال ({index+1}/{len(review_cards)}):\n{card['question']}")
+
+    # إضافة زر لإظهار الإجابة
+    markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
+    markup.add('عرض الإجابة')
+    msg = bot.send_message(message.chat.id, "اضغط على 'عرض الإجابة' عندما تكون جاهزاً", reply_markup=markup)
+    bot.register_next_step_handler(msg, show_answer_then_difficulty, user_id, review_cards, index, section, card)
+
 @bot.message_handler(commands=['start'])
 def send_welcome(message):
     welcome_msg = """
@@ -218,70 +285,6 @@ def start_review(message):
     random.shuffle(review_cards)
     bot.send_message(message.chat.id, f"لديك {len(review_cards)} بطاقة للمراجعة اليوم. لنبدأ!")
     show_next_card(message, user_id, review_cards)
-def show_next_card(message, user_id, review_cards, index=0):
-    if index >= len(review_cards):
-        bot.send_message(message.chat.id, "أحسنت! لقد أنهيت جميع المراجعات لليوم. 🎉")
-        save_data()
-        return
-
-    section, card = review_cards[index]
-
-    if user_id not in user_stats:
-        user_stats[user_id] = {'total_reviews': 0, 'correct_answers': 0}
-
-    # إرسال السؤال وانتظار رد المستخدم
-    bot.send_message(message.chat.id, f"السؤال ({index+1}/{len(review_cards)}):\n{card['question']}")
-    
-    # إضافة زر لإظهار الإجابة
-    markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
-    markup.add('عرض الإجابة')
-    msg = bot.send_message(message.chat.id, "اضغط على 'عرض الإجابة' عندما تكون جاهزاً", reply_markup=markup)
-    bot.register_next_step_handler(msg, show_answer_then_difficulty, user_id, review_cards, index, section, card)
-    markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
-    markup.add('سهل', 'متوسط', 'صعب', 'إعادة')
-    msg = bot.send_message(message.chat.id, "كيف كانت صعوبة السؤال؟", reply_markup=markup)
-    bot.register_next_step_handler(msg, process_response, user_id, review_cards, index, section, card)
-
-# يمكن حذف دالة show_answer بالكامل لأننا لم نعد بحاجة إليها
-def process_response(message, user_id, review_cards, index, section, card):
-    response = message.text
-    valid_responses = ['سهل', 'متوسط', 'صعب', 'إعادة']
-    
-    if response not in valid_responses:
-        markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
-        markup.add('سهل', 'متوسط', 'صعب', 'إعادة')
-        msg = bot.send_message(message.chat.id, "كيف كانت صعوبة السؤال؟", reply_markup=markup)
-        bot.register_next_step_handler(msg, process_response, user_id, review_cards, index, section, card)
-        return
-        
-    now = datetime.datetime.now(makkah_tz)
-    user_stats[user_id]['total_reviews'] = user_stats[user_id].get('total_reviews', 0) + 1
-
-    if response in ['صحيح', 'سهل']:
-        user_stats[user_id]['correct_answers'] = user_stats[user_id].get('correct_answers', 0) + 1
-
-    if response == 'سهل':
-        card['difficulty'] = 'سهل'
-        days = DIFFICULTY_LEVELS['سهل']
-    elif response == 'صحيح':
-        card['difficulty'] = 'متوسط'
-        days = DIFFICULTY_LEVELS['متوسط']
-    elif response == 'صعب':
-        card['difficulty'] = 'صعب'
-        days = DIFFICULTY_LEVELS['صعب']
-    else:
-        card['difficulty'] = 'إعادة'
-        days = DIFFICULTY_LEVELS['إعادة']
-
-    next_review = now + datetime.timedelta(days=days)
-    card['next_review'] = next_review.strftime('%Y-%m-%d')
-    card['review_count'] = card.get('review_count', 0) + 1
-    card['last_reviewed'] = now.strftime('%Y-%m-%d %H:%M:%S')
-
-    if response in ['صحيح', 'سهل']:
-        card['correct_count'] = card.get('correct_count', 0) + 1
-
-    show_next_card(message, user_id, review_cards, index+1)
 
 @bot.message_handler(commands=['stats'])
 def show_stats(message):
@@ -402,7 +405,6 @@ def check_and_send_alarm(user_id, test_mode=False):
     except Exception as e:
         print(f"Error in alarm for user {user_id}: {e}")
 
-# تعديل وظيفة الجدولة لاستخدام الدالة المحسنة
 @bot.message_handler(commands=['share'])
 def share_deck(message):
     user_id = str(message.from_user.id)
@@ -528,12 +530,3 @@ if __name__ == '__main__':
         bot.infinity_polling(timeout=10, long_polling_timeout=5)
     except Exception as e:
         print(f"حدث خطأ: {e}")
-def show_answer_then_difficulty(message, user_id, review_cards, index, section, card):
-    # إظهار الإجابة
-    bot.send_message(message.chat.id, f"الإجابة:\n{card['answer']}")
-    
-    # عرض خيارات التقييم
-    markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
-    markup.add('سهل', 'متوسط', 'صعب', 'إعادة')
-    msg = bot.send_message(message.chat.id, "كيف كانت صعوبة السؤال؟", reply_markup=markup)
-    bot.register_next_step_handler(msg, process_response, user_id, review_cards, index, section, card)
