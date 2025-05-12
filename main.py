@@ -218,7 +218,6 @@ def start_review(message):
     random.shuffle(review_cards)
     bot.send_message(message.chat.id, f"لديك {len(review_cards)} بطاقة للمراجعة اليوم. لنبدأ!")
     show_next_card(message, user_id, review_cards)
-
 def show_next_card(message, user_id, review_cards, index=0):
     if index >= len(review_cards):
         bot.send_message(message.chat.id, "أحسنت! لقد أنهيت جميع المراجعات لليوم. 🎉")
@@ -230,22 +229,20 @@ def show_next_card(message, user_id, review_cards, index=0):
     if user_id not in user_stats:
         user_stats[user_id] = {'total_reviews': 0, 'correct_answers': 0}
 
-    msg = bot.send_message(message.chat.id, f"السؤال ({index+1}/{len(review_cards)}):\n{card['question']}\n\nأرسل 'إظهار' لرؤية الجواب.")
-    bot.register_next_step_handler(msg, show_answer, user_id, review_cards, index, section, card)
-def show_answer(message, user_id, review_cards, index, section, card):
-    # 1. أولاً نرسل الجواب مباشرة بدون شرط
+    # إرسال السؤال ثم الجواب مباشرة
+    bot.send_message(message.chat.id, f"السؤال ({index+1}/{len(review_cards)}):\n{card['question']}")
+
+    # إرسال الجواب بعد ثانية واحدة
+    time.sleep(1)
     bot.send_message(message.chat.id, f"الجواب:\n{card['answer']}")
 
-    # 2. نعدل خيارات التقييم لتكون حسب الصعوبة فقط
+    # عرض خيارات التقييم مباشرة
     markup = telebot.types.ReplyKeyboardMarkup(one_time_keyboard=True)
     markup.add('سهل', 'متوسط', 'صعب', 'إعادة')
-
-    # 3. نغير نص السؤال ليكون عن الصعوبة بدلاً من الإجابة
     msg = bot.send_message(message.chat.id, "كيف كانت صعوبة السؤال؟", reply_markup=markup)
-
-    # 4. نبقى نفس نظام الانتقال للخطوة التالية
     bot.register_next_step_handler(msg, process_response, user_id, review_cards, index, section, card)
 
+# يمكن حذف دالة show_answer بالكامل لأننا لم نعد بحاجة إليها
 def process_response(message, user_id, review_cards, index, section, card):
     response = message.text
     now = datetime.datetime.now(makkah_tz)
